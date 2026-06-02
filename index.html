@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Agnes AI">
+    <meta name="theme-color" content="#0f0f0f">
+    <title>Agnes AI Workbench</title>
+    <link rel="manifest" href="static/manifest.json">
+    <link rel="apple-touch-icon" href="static/icon-192.png">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+        :root{
+            --primary:#a855f7;--secondary:#ec4899;--accent:#f97316;
+            --bg:#0a0a0a;--card:#141414;--hover:#1a1a1a;
+            --text:#fff;--text2:#a1a1aa;--border:#27272a;
+            --ok:#22c55e;--warn:#f59e0b;--err:#ef4444;
+            --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+        }
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);height:100vh;height:100dvh;overflow:hidden;display:flex}
+        .menu-btn{display:none;position:fixed;top:calc(12px + var(--sat));left:12px;z-index:1001;width:44px;height:44px;background:var(--card);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:20px;cursor:pointer;align-items:center;justify-content:center}
+        .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;backdrop-filter:blur(4px)}
+        .overlay.on{display:block}
+        .sidebar{width:260px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:transform .3s;z-index:1000}
+        .sb-head{padding:calc(20px + var(--sat)) 16px 16px;border-bottom:1px solid var(--border)}
+        .logo{font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--primary),var(--secondary));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .ver{font-size:11px;color:var(--text2);margin-top:2px}
+        .nav{flex:1;overflow-y:auto;padding:12px 8px}
+        .nav-item{display:flex;align-items:center;gap:10px;padding:13px 14px;margin-bottom:6px;border-radius:11px;cursor:pointer;font-size:14px;min-height:46px;transition:background .15s}
+        .nav-item:active,.nav-item:hover{background:var(--hover)}
+        .nav-item.on{background:linear-gradient(135deg,rgba(168,85,247,.18),rgba(236,72,153,.18));border:1px solid rgba(168,85,247,.3)}
+        .nav-ico{font-size:17px;width:22px;text-align:center}
+        .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+        .hdr{padding:calc(14px + var(--sat)) 20px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--card)}
+        .hdr h1{font-size:18px;font-weight:600}
+        .hdr-acts{display:flex;gap:6px}
+        .btn-i{width:38px;height:38px;border-radius:9px;background:var(--hover);border:1px solid var(--border);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px}
+        .content{flex:1;overflow-y:auto;padding:20px;padding-bottom:calc(20px + var(--sab))}
+        .sec{display:none}.sec.on{display:block}
+        .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:18px}
+        .card-t{font-size:15px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+        .fg{margin-bottom:14px}
+        .fl{display:block;font-size:13px;color:var(--text2);margin-bottom:6px}
+        .fi,.fs,.ft{width:100%;padding:13px 14px;background:var(--bg);border:1px solid var(--border);border-radius:11px;color:var(--text);font-size:14px;-webkit-appearance:none;appearance:none;transition:border .15s}
+        .fs{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:40px}
+        .fi:focus,.fs:focus,.ft:focus{outline:none;border-color:var(--primary)}
+        .ft{min-height:110px;resize:vertical;font-family:inherit}
+        .btn{padding:13px 22px;border-radius:11px;border:none;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;transition:transform .1s}
+        .btn:active{transform:scale(.97)}
+        .btn-p{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff}
+        .btn-s{background:var(--hover);color:var(--text);border:1px solid var(--border)}
+        .btn-f{width:100%}
+        .btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
+        .msgs{display:flex;flex-direction:column;gap:14px}
+        .msg{display:flex;gap:10px;animation:fi .25s ease}
+        @keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+        .msg-av{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+        .msg-av.u{background:var(--primary)}.msg-av.a{background:linear-gradient(135deg,var(--secondary),var(--accent))}
+        .msg-c{flex:1;background:var(--hover);padding:12px 16px;border-radius:14px;border-top-left-radius:4px;font-size:14px;line-height:1.6;word-wrap:break-word}
+        .msg.u .msg-c{background:linear-gradient(135deg,rgba(168,85,247,.18),rgba(236,72,153,.18));border-top-left-radius:14px;border-top-right-radius:4px}
+        .inp-area{display:flex;gap:10px;margin-top:14px}
+        .inp-area .ft{flex:1;min-height:50px;max-height:140px}
+        .btn-send{width:50px;height:50px;padding:0;border-radius:12px;font-size:20px}
+        .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:14px}
+        .m-item{background:var(--hover);border-radius:14px;overflow:hidden;border:1px solid var(--border)}
+        .m-item img,.m-item video{width:100%;height:auto;display:block;background:#000}
+        .m-acts{display:flex;gap:6px;padding:10px;border-top:1px solid var(--border)}
+        .m-acts .btn{flex:1;padding:9px;font-size:12px;min-height:38px}
+        .sbar{background:linear-gradient(135deg,rgba(168,85,247,.12),rgba(236,72,153,.12));border:1px solid rgba(168,85,247,.25);border-radius:11px;padding:14px;margin-top:14px;display:none}
+        .sbar.on{display:block}
+        .stxt{font-size:13px;color:var(--text2);display:flex;align-items:center;gap:7px;flex-wrap:wrap;word-break:break-all}
+        .spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:sp 1s linear infinite;flex-shrink:0}
+        @keyframes sp{to{transform:rotate(360deg)}}
+        .stim{font-size:11px;color:var(--text2);margin-top:6px}
+        .dbg{background:var(--bg);border:1px solid var(--border);border-radius:11px;padding:14px;margin-top:14px;font-family:'SF Mono',Monaco,monospace;font-size:11px;max-height:180px;overflow-y:auto;display:none;white-space:pre-wrap;word-break:break-all}
+        .dbg.on{display:block}
+        .dbg-l{padding:3px 0;border-bottom:1px solid var(--border);color:var(--text2);white-space:pre-wrap;word-break:break-all}
+        .dbg-l:last-child{border-bottom:none}
+        .tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:14px}
+        .tpl{background:var(--hover);border:1px solid var(--border);border-radius:11px;padding:14px;cursor:pointer;transition:all .15s}
+        .tpl:active{transform:scale(.97);border-color:var(--primary)}
+        .tpl h4{font-size:13px;margin-bottom:6px;color:var(--primary)}
+        .tpl p{font-size:11px;color:var(--text2);line-height:1.4}
+        .toast-c{position:fixed;bottom:calc(20px + var(--sab));left:50%;transform:translateX(-50%);z-index:2000;display:flex;flex-direction:column;gap:6px;width:calc(100% - 40px);max-width:380px}
+        .toast{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:14px 18px;box-shadow:0 8px 30px rgba(0,0,0,.5);display:flex;align-items:center;gap:10px;animation:su .25s ease}
+        @keyframes su{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+        .toast.ok{border-color:var(--ok)}.toast.er{border-color:var(--err)}.toast.wn{border-color:var(--warn)}
+        .ld-ov{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:3000;backdrop-filter:blur(6px)}
+        .ld-ov.on{display:flex}
+        .ld-c{text-align:center;padding:36px}
+        .ld-sp{width:50px;height:50px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 16px}
+        .ld-t{font-size:16px;color:var(--text2)}
+        .task-id-box{background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.2);border-radius:8px;padding:10px 14px;margin-top:10px;display:none;font-size:12px;color:var(--text2)}
+        .task-id-box.on{display:block}
+        .task-id-box a{color:var(--primary);word-break:break-all}
+        @media(max-width:768px){
+            .menu-btn{display:flex}
+            .sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%);box-shadow:4px 0 16px rgba(0,0,0,.5)}
+            .sidebar.open{transform:translateX(0)}
+            .hdr{padding-left:64px}
+            .hdr h1{font-size:16px}
+            .content{padding:14px}
+            .card{padding:14px}
+            .grid,.tpl-grid{grid-template-columns:1fr}
+            .inp-area{flex-direction:column}
+            .btn-send{width:100%;height:46px}
+        }
+        @media(hover:none){.btn:active,.nav-item:active,.tpl:active{transform:scale(.97)}}
+    </style>
+</head>
+<body>
+    <button class="menu-btn" onclick="toggleSB()">☰</button>
+    <div class="overlay" onclick="toggleSB()"></div>
+    <aside class="sidebar">
+        <div class="sb-head">
+            <div class="logo">Agnes AI</div>
+            <div class="ver">v3.1 · GitHub Pages</div>
+        </div>
+        <nav class="nav">
+            <div class="nav-item on" data-tab="chat" onclick="go(this,'chat')"><span class="nav-ico">💬</span>AI Chat</div>
+            <div class="nav-item" data-tab="image" onclick="go(this,'image')"><span class="nav-ico">🎨</span>Image Gen</div>
+            <div class="nav-item" data-tab="video" onclick="go(this,'video')"><span class="nav-ico">🎬</span>Video Gen</div>
+            <div class="nav-item" data-tab="tpl" onclick="go(this,'tpl')"><span class="nav-ico">📋</span>Templates</div>
+            <div class="nav-item" data-tab="set" onclick="go(this,'set')"><span class="nav-ico">⚙️</span>Settings</div>
+        </nav>
+    </aside>
+    <main class="main">
+        <header class="hdr">
+            <h1 id="ptitle">AI Chat</h1>
+            <div class="hdr-acts">
+                <button class="btn-i" onclick="toggleDbg()" title="Debug">🐛</button>
+                <button class="btn-i" onclick="clearCur()" title="Clear">🗑️</button>
+            </div>
+        </header>
+        <div class="content">
+            <!-- Chat -->
+            <section id="s-chat" class="sec on">
+                <div class="card">
+                    <div class="card-t">💬 Conversation</div>
+                    <div class="msgs" id="chatMsgs">
+                        <div class="msg a"><div class="msg-av a">🤖</div><div class="msg-c">Hello! I am Agnes AI. Type a message to chat!</div></div>
+                    </div>
+                    <div class="inp-area">
+                        <textarea class="ft" id="chatIn" placeholder="Type your message..." rows="2"></textarea>
+                        <button class="btn btn-p btn-send" onclick="sendChat()">➤</button>
+                    </div>
+                </div>
+            </section>
+            <!-- Image -->
+            <section id="s-image" class="sec">
+                <div class="card">
+                    <div class="card-t">🎨 Image Generation</div>
+                    <div class="fg">
+                        <label class="fl">Model</label>
+                        <select class="fs" id="imgModel"><option value="agnes-image-2.0-flash">Agnes Image 2.0 Flash</option></select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Size</label>
+                        <select class="fs" id="imgSize">
+                            <option value="1024x1024">1024 × 1024</option>
+                            <option value="1024x768" selected>1024 × 768</option>
+                            <option value="768x1024">768 × 1024</option>
+                            <option value="512x512">512 × 512</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Prompt</label>
+                        <textarea class="ft" id="imgPrompt" placeholder="Describe the image..."></textarea>
+                    </div>
+                    <button class="btn btn-p btn-f" onclick="genImg()">Generate Image</button>
+                    <div class="sbar" id="imgSB"><div class="stxt"><span class="spin"></span> Generating image...</div></div>
+                    <div class="grid" id="imgRes"></div>
+                </div>
+            </section>
+            <!-- Video -->
+            <section id="s-video" class="sec">
+                <div class="card">
+                    <div class="card-t">🎬 Video Generation</div>
+                    <div class="fg">
+                        <label class="fl">Model</label>
+                        <select class="fs" id="vidModel"><option value="agnes-video-v2.0">Agnes Video V2.0</option></select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Resolution</label>
+                        <select class="fs" id="vidRes">
+                            <option value="1152x768" selected>1152 × 768 (16:9)</option>
+                            <option value="768x1152">768 × 1152 (9:16)</option>
+                            <option value="1024x1024">1024 × 1024 (1:1)</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Frames</label>
+                        <select class="fs" id="vidFrames">
+                            <option value="81">81 frames (~3s)</option>
+                            <option value="121" selected>121 frames (~5s)</option>
+                            <option value="161">161 frames (~7s)</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Prompt</label>
+                        <textarea class="ft" id="vidPrompt" placeholder="Describe the video scene, motion, atmosphere..."></textarea>
+                    </div>
+                    <button class="btn btn-p btn-f" onclick="genVid()">Generate Video</button>
+                    <div class="sbar" id="vidSB">
+                        <div class="stxt" id="vidStxt"><span class="spin"></span> Initializing...</div>
+                        <div class="stim" id="vidTimer">Elapsed: 0s</div>
+                        <div class="task-id-box" id="taskIdBox">
+                            Task ID: <span id="taskIdSpan">-</span><br>
+                            <button class="btn btn-s" style="margin-top:8px;font-size:12px;padding:8px 12px;min-height:36px" onclick="manualCheck()">Check Now</button>
+                            <button class="btn btn-s" style="margin-top:8px;font-size:12px;padding:8px 12px;min-height:36px" onclick="openRawResp()">View Raw Response</button>
+                        </div>
+                    </div>
+                    <div class="grid" id="vidRes"></div>
+                </div>
+            </section>
+            <!-- Templates -->
+            <section id="s-tpl" class="sec">
+                <div class="card">
+                    <div class="card-t">📋 Prompt Templates</div>
+                    <div class="tpl-grid" id="tplList"></div>
+                </div>
+            </section>
+            <!-- Settings -->
+            <section id="s-set" class="sec">
+                <div class="card">
+                    <div class="card-t">⚙️ Settings</div>
+                    <div class="fg">
+                        <label class="fl">Chat Model</label>
+                        <select class="fs" id="chatModel"><option value="agnes-2.0-flash">Agnes 2.0 Flash</option></select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Poll Interval</label>
+                        <select class="fs" id="pollInt">
+                            <option value="5000" selected>5 seconds</option>
+                            <option value="10000">10 seconds</option>
+                            <option value="3000">3 seconds (faster)</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Max Wait Time</label>
+                        <select class="fs" id="maxWait">
+                            <option value="300000">5 minutes</option>
+                            <option value="600000" selected>10 minutes</option>
+                            <option value="900000">15 minutes</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label class="fl">Max Poll Attempts</label>
+                        <select class="fs" id="maxPoll">
+                            <option value="60">60 times</option>
+                            <option value="120" selected>120 times</option>
+                            <option value="200">200 times</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-s btn-f" onclick="clearAll()">Clear All Data</button>
+                    <button class="btn btn-s btn-f" style="margin-top:8px" onclick="loadPendingTasks()">Load Pending Tasks</button>
+                </div>
+            </section>
+            <div class="dbg" id="dbgPanel"></div>
+        </div>
+    </main>
+    <div class="toast-c" id="toastC"></div>
+    <div class="ld-ov" id="ldOv"><div class="ld-c"><div class="ld-sp"></div><div class="ld-t">Processing...</div></div></div>
+
+<script>
+// ==================== CONFIG ====================
+const API_BASE = 'https://apihub.agnes-ai.com/v1';
+const API_KEY = 'sk-JT0XkzYm5gRzUU9MfAQSS02Qfn9XHXNgPHrMFGvJVZ7wxRmQ';
+
+// ==================== STATE ====================
+let curTab = 'chat', vidPoll = null, vidElapsed = null, dbgOn = false;
+let currentTaskId = null;
+let currentTaskResp = null;
+let pollCount = 0;
+
+// ==================== API ====================
+async function apiCall(method, path, body) {
+    const opts = {
+        method,
+        headers: {
+            'Authorization': 'Bearer ' + API_KEY,
+            'Content-Type': 'application/json; charset=utf-8'
+        }
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const r = await fetch(API_BASE + path, opts);
+    const d = await r.json();
+    logDbg(method + ' ' + path, r.status, JSON.stringify(d).slice(0, 500));
+    if (!r.ok) throw new Error('API ' + r.status + ': ' + JSON.stringify(d).slice(0, 300));
+    return d;
+}
+
+// ==================== VIDEO URL EXTRACTOR ====================
+function extractVideoUrl(data) {
+    // Try all possible locations for the video URL
+    const urlFields = [
+        'video_url',    // Agnes standard field
+        'url',          // alternative
+        'output_url',   // sometimes used
+        'result_url',   // sometimes used
+        'download_url', // sometimes used
+    ];
+    
+    // Top-level fields
+    for (const f of urlFields) {
+        const v = data[f];
+        if (typeof v === 'string' && v.startsWith('http')) return v;
+    }
+    
+    // data.video_url or data.url
+    if (data.data) {
+        for (const f of urlFields) {
+            const v = data.data[f];
+            if (typeof v === 'string' && v.startsWith('http')) return v;
+        }
+        // data.data might be an array
+        if (Array.isArray(data.data)) {
+            for (const item of data.data) {
+                if (typeof item === 'string' && item.startsWith('http')) return item;
+                for (const f of urlFields) {
+                    const v = item[f];
+                    if (typeof v === 'string' && v.startsWith('http')) return v;
+                }
+            }
+        }
+        // data.data might be an object with video field
+        if (typeof data.data === 'object') {
+            for (const f of urlFields) {
+                const v = data.data[f];
+                if (typeof v === 'string' && v.startsWith('http')) return v;
+            }
+            // data.data.video or data.data.output
+            if (data.data.video && typeof data.data.video === 'string') return data.data.video;
+            if (data.data.output && typeof data.data.output === 'string') return data.data.output;
+        }
+    }
+    
+    // result.video_url
+    if (data.result && typeof data.result === 'object') {
+        for (const f of urlFields) {
+            const v = data.result[f];
+            if (typeof v === 'string' && v.startsWith('http')) return v;
+        }
+    }
+    
+    // output.video_url
+    if (data.output) {
+        if (typeof data.output === 'string' && data.output.startsWith('http')) return data.output;
+        if (typeof data.output === 'object') {
+            for (const f of urlFields) {
+                const v = data.output[f];
+                if (typeof v === 'string' && v.startsWith('http')) return v;
+            }
+        }
+    }
+    
+    // Check remixed_from_video_id (might be a URL reference)
+    if (data.remixed_from_video_id && typeof data.remixed_from_video_id === 'string') {
+        if (data.remixed_from_video_id.startsWith('http')) return data.remixed_from_video_id;
+    }
+    
+    return null;
+}
+
+// ==================== STATUS CHECK ====================
+function checkStatus(data) {
+    const s = (data.status || '').toString().toLowerCase();
+    
+    // Done states
+    if (['completed', 'succeeded', 'success', 'done'].includes(s)) return 'done';
+    
+    // Fail states
+    if (['failed', 'error', 'cancelled', 'canceled', 'fail'].includes(s)) return 'fail';
+    
+    // Running states
+    if (['queued', 'in_progress', 'processing', 'submitted', 'pending', 'running', 'preparing', 'generating'].includes(s)) return 'running';
+    
+    // If we have a video URL, treat as done regardless of status
+    if (extractVideoUrl(data)) return 'done';
+    
+    return 'unknown';
+}
+
+// ==================== TEMPLATES ====================
+const TPLS = {
+    image: [
+        {t:'Cyberpunk City', d:'Neon lights, flying cars, rain', p:'A futuristic cyberpunk cityscape at night, neon lights reflecting on wet streets, flying cars between towering skyscrapers, holographic advertisements, rain falling, cinematic lighting, highly detailed, 8k quality'},
+        {t:'Fantasy World', d:'Floating islands, waterfalls, dragons', p:'A magical fantasy landscape with floating islands in the sky, waterfalls cascading into clouds, ancient ruins covered in glowing moss, dragons flying in the distance, golden sunset light, epic fantasy art style'},
+        {t:'Portrait', d:'Professional studio lighting', p:'Professional portrait photograph, soft studio lighting, shallow depth of field, bokeh background, natural skin tones, high-end fashion photography style, 85mm lens, sharp focus on eyes'},
+        {t:'Product Shot', d:'Clean minimal background', p:'Minimalist product photography, sleek modern gadget on clean white background, soft shadows, professional studio lighting, premium feel, high-end commercial photography style'}
+    ],
+    video: [
+        {t:'Nature Scene', d:'Mountain stream, sunlight', p:'A serene nature scene with a crystal clear mountain stream flowing over smooth rocks, sunlight filtering through trees, gentle water movement, peaceful atmosphere, cinematic nature documentary style'},
+        {t:'Urban Timelapse', d:'City lights, car trails', p:'Urban timelapse of a busy city intersection at dusk, streams of car lights creating light trails, pedestrians as motion blur, skyscrapers with illuminated windows, vibrant city energy'},
+        {t:'Abstract Motion', d:'Particles, gradient colors', p:'Abstract flowing particles in vibrant gradient colors, smooth organic motion, particles forming and dissolving, mesmerizing visual effect, high-quality CGI motion graphics'},
+        {t:'Product Demo', d:'Rotating device, studio', p:'Elegant product showcase video, sleek device rotating smoothly, professional studio lighting with soft reflections, clean minimal background, premium commercial style, smooth camera movement'}
+    ],
+    chat: [
+        {t:'Creative Writing', d:'Story brainstorming', p:'I want to write a short science fiction story about AI and human consciousness. Can you help me brainstorm some unique plot ideas and character concepts?'},
+        {t:'Code Review', d:'Code improvement', p:'Can you review this code and suggest improvements for better performance and readability?'},
+        {t:'Learning', d:'Explain complex topics', p:'Explain quantum computing to me like I am 15 years old. What are the basic principles and why is it important?'},
+        {t:'Analysis', d:'Text analysis', p:'Please analyze the following text and provide key insights, main themes, and potential implications: [paste text here]'}
+    ]
+};
+
+// ==================== INIT ====================
+document.addEventListener('DOMContentLoaded', () => {
+    loadTpls();
+    document.getElementById('chatIn').addEventListener('keypress', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+    });
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('static/sw.js').catch(() => {});
+    }
+    loadPendingTasks();
+});
+
+// ==================== NAV ====================
+function toggleSB() {
+    document.querySelector('.sidebar').classList.toggle('open');
+    document.querySelector('.overlay').classList.toggle('on');
+}
+
+function go(el, tab) {
+    curTab = tab;
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('on'));
+    el.classList.add('on');
+    document.querySelectorAll('.sec').forEach(s => s.classList.remove('on'));
+    document.getElementById('s-' + tab).classList.add('on');
+    const titles = {chat:'AI Chat',image:'Image Generation',video:'Video Generation',tpl:'Prompt Templates',set:'Settings'};
+    document.getElementById('ptitle').textContent = titles[tab];
+    document.querySelector('.sidebar').classList.remove('open');
+    document.querySelector('.overlay').classList.remove('on');
+    if (tab === 'tpl') loadTpls();
+}
+
+// ==================== TEMPLATES ====================
+function loadTpls() {
+    const c = document.getElementById('tplList');
+    let h = '';
+    ['image','video','chat'].forEach(type => {
+        TPLS[type].forEach(t => {
+            h += '<div class="tpl" onclick="useTpl(\'' + type + '\',\'' + t.t.replace(/'/g, '\\\'') + '\')"><h4>' + t.t + '</h4><p>' + t.d + '</p></div>';
+        });
+    });
+    c.innerHTML = h;
+}
+
+function useTpl(type, title) {
+    const t = TPLS[type].find(x => x.t === title);
+    if (!t) return;
+    if (type === 'chat') { document.getElementById('chatIn').value = t.p; document.querySelectorAll('.nav-item')[0].click(); }
+    else if (type === 'image') { document.getElementById('imgPrompt').value = t.p; document.querySelectorAll('.nav-item')[1].click(); }
+    else { document.getElementById('vidPrompt').value = t.p; document.querySelectorAll('.nav-item')[2].click(); }
+    toast('Template loaded!', 'ok');
+}
+
+// ==================== CHAT ====================
+async function sendChat() {
+    const inp = document.getElementById('chatIn');
+    const msg = inp.value.trim();
+    if (!msg) return;
+    addMsg('u', msg); inp.value = ''; ld(true);
+    try {
+        const model = document.getElementById('chatModel').value;
+        const d = await apiCall('POST', '/chat/completions', { model, messages: [{ role: 'user', content: msg }] });
+        addMsg('a', d.choices[0].message.content);
+    } catch (e) {
+        addMsg('a', 'Error: ' + e.message);
+        toast(e.message, 'er');
+    }
+    ld(false);
+}
+
+function addMsg(role, text) {
+    const c = document.getElementById('chatMsgs');
+    const d = document.createElement('div');
+    d.className = 'msg ' + role;
+    d.innerHTML = '<div class="msg-av ' + role + '">' + (role==='u'?'👤':'🤖') + '</div><div class="msg-c">' + esc(text).replace(/\n/g,'<br>') + '</div>';
+    c.appendChild(d);
+    c.scrollTop = c.scrollHeight;
+}
+
+// ==================== IMAGE ====================
+async function genImg() {
+    const prompt = document.getElementById('imgPrompt').value.trim();
+    if (!prompt) { toast('Please enter a prompt', 'wn'); return; }
+    const sb = document.getElementById('imgSB'); sb.classList.add('on'); ld(true);
+    try {
+        const model = document.getElementById('imgModel').value;
+        const size = document.getElementById('imgSize').value;
+        const d = await apiCall('POST', '/images/generations', { model, prompt, size });
+        // Try multiple URL fields
+        let url = '';
+        if (d.data && d.data[0]) {
+            url = d.data[0].url || d.data[0].b64_json || '';
+        }
+        if (!url && d.url) url = d.url;
+        if (!url && d.output) url = typeof d.output === 'string' ? d.output : d.output.url || '';
+        
+        if (url) { addImg(url, prompt); toast('Image generated!', 'ok'); }
+        else throw new Error('No image URL in response. Check debug panel.');
+    } catch (e) { toast(e.message, 'er'); }
+    sb.classList.remove('on'); ld(false);
+}
+
+function addImg(url, prompt) {
+    const c = document.getElementById('imgRes');
+    const d = document.createElement('div');
+    d.className = 'm-item';
+    d.innerHTML = '<img src="' + url + '" alt="' + esc(prompt) + '" loading="lazy"><div class="m-acts"><button class="btn btn-s" onclick="cp(\'' + url.replace(/'/g, '\\\'') + '\')">Copy URL</button><a href="' + url + '" download target="_blank" class="btn btn-p">Download</a></div>';
+    c.insertBefore(d, c.firstChild);
+}
+
+// ==================== VIDEO ====================
+async function genVid() {
+    const prompt = document.getElementById('vidPrompt').value.trim();
+    if (!prompt) { toast('Please enter a prompt', 'wn'); return; }
+    
+    const sb = document.getElementById('vidSB');
+    const st = document.getElementById('vidStxt');
+    const tm = document.getElementById('vidTimer');
+    const tidBox = document.getElementById('taskIdBox');
+    
+    sb.classList.add('on'); ld(true);
+    tidBox.classList.remove('on');
+    pollCount = 0;
+    
+    let elapsed = 0;
+    tm.textContent = 'Elapsed: 0s';
+    vidElapsed = setInterval(() => { elapsed++; tm.textContent = 'Elapsed: ' + elapsed + 's'; }, 1000);
+    
+    try {
+        const model = document.getElementById('vidModel').value;
+        const [w, h] = document.getElementById('vidRes').value.split('x').map(Number);
+        const frames = parseInt(document.getElementById('vidFrames').value);
+        
+        st.innerHTML = '<span class="spin"></span> Submitting task...';
+        logDbg('Video submit', '-', { model, prompt: prompt.slice(0,100), width: w, height: h, frames });
+        
+        const d = await apiCall('POST', '/videos', { model, prompt, width: w, height: h, num_frames: frames, frame_rate: 24 });
+        
+        // Get task ID
+        const taskId = d.id || d.task_id || d;
+        if (!taskId) {
+            // API might return the video directly
+            const directUrl = extractVideoUrl(d);
+            if (directUrl) {
+                addVid(directUrl, prompt); 
+                toast('Video ready! (direct)', 'ok');
+                sb.classList.remove('on');
+                ld(false);
+                clearInterval(vidElapsed);
+                return;
+            }
+            throw new Error('No task_id in response. Response: ' + JSON.stringify(d).slice(0, 300));
+        }
+        
+        currentTaskId = taskId;
+        currentTaskResp = d;
+        document.getElementById('taskIdSpan').textContent = taskId;
+        tidBox.classList.add('on');
+        
+        // Save to localStorage
+        saveTask(taskId, prompt);
+        
+        st.innerHTML = '<span class="spin"></span> Task submitted: ' + taskId;
+        logDbg('Task ID', '-', taskId);
+        
+        await pollVid(taskId, prompt);
+        
+    } catch (e) {
+        logDbg('Video error', '-', e.message);
+        toast(e.message, 'er');
+        sb.classList.remove('on');
+    }
+    clearInterval(vidElapsed); ld(false);
+}
+
+async function pollVid(taskId, prompt) {
+    const sb = document.getElementById('vidSB');
+    const st = document.getElementById('vidStxt');
+    const interval = parseInt(document.getElementById('pollInt').value) || 5000;
+    const maxWait = parseInt(document.getElementById('maxWait').value) || 600000;
+    const maxPoll = parseInt(document.getElementById('maxPoll').value) || 120;
+    const startTime = Date.now();
+    
+    return new Promise((resolve, reject) => {
+        vidPoll = setInterval(async () => {
+            pollCount++;
+            
+            // Check timeout
+            if (Date.now() - startTime > maxWait) {
+                clearInterval(vidPoll); 
+                sb.classList.remove('on');
+                toast('Timeout. Check task ID in Settings.', 'wn');
+                reject(new Error('Timeout'));
+                return;
+            }
+            
+            // Check poll count
+            if (pollCount > maxPoll) {
+                clearInterval(vidPoll);
+                sb.classList.remove('on');
+                toast('Max polls reached. Check in Settings.', 'wn');
+                reject(new Error('Max polls'));
+                return;
+            }
+            
+            try {
+                st.innerHTML = '<span class="spin"></span> Polling (' + pollCount + ')...';
+                const d = await apiCall('GET', '/videos/' + taskId);
+                
+                currentTaskResp = d;
+                
+                const status = d.status || 'unknown';
+                st.innerHTML = '<span class="spin"></span> Status: ' + status + ' (' + pollCount + '/' + maxPoll + ')';
+                
+                const stype = checkStatus(d);
+                
+                if (stype === 'done') {
+                    clearInterval(vidPoll);
+                    sb.classList.remove('on');
+                    removeTask(taskId);
+                    
+                    const url = extractVideoUrl(d);
+                    if (url) {
+                        addVid(url, prompt);
+                        toast('Video ready! URL: ' + url.slice(0, 50) + '...', 'ok');
+                        resolve();
+                    } else {
+                        // We got a done status but no URL - show raw response
+                        toast('Status is done but no video URL found. Check raw response.', 'wn');
+                        document.getElementById('taskIdBox').classList.add('on');
+                        openRawResp();
+                        reject(new Error('No URL with done status'));
+                    }
+                } else if (stype === 'fail') {
+                    clearInterval(vidPoll);
+                    sb.classList.remove('on');
+                    removeTask(taskId);
+                    toast('Video failed: ' + (d.error || status), 'er');
+                    reject(new Error(d.error || 'Failed'));
+                }
+                // Otherwise continue polling
+                
+            } catch (e) {
+                logDbg('Poll error', '-', e.message);
+                st.innerHTML = '<span class="spin"></span> Poll error: ' + e.message.slice(0,50) + ' (retrying...)';
+            }
+        }, interval);
+    });
+}
+
+// Manual check button
+async function manualCheck() {
+    if (!currentTaskId) {
+        toast('No task ID available', 'wn');
+        return;
+    }
+    ld(true);
+    try {
+        const d = await apiCall('GET', '/videos/' + currentTaskId);
+        currentTaskResp = d;
+        const url = extractVideoUrl(d);
+        if (url) {
+            addVid(url, document.getElementById('vidPrompt').value);
+            toast('Video found!', 'ok');
+        } else {
+            toast('Status: ' + d.status + ' - No URL yet', 'wn');
+            openRawResp();
+        }
+    } catch (e) {
+        toast(e.message, 'er');
+    }
+    ld(false);
+}
+
+// View raw response
+function openRawResp() {
+    if (!currentTaskResp) {
+        toast('No response data', 'wn');
+        return;
+    }
+    const w = window.open('', '_blank');
+    w.document.write('<html><head><title>Raw Response</title><style>body{font-family:monospace;background:#0a0a0a;color:#fff;padding:20px;word-break:break-all;white-space:pre-wrap}</style></head><body>');
+    w.document.write('<h2>Task ID: ' + (currentTaskId || 'unknown') + '</h2>');
+    w.document.write('<h3>Status: ' + (currentTaskResp.status || 'unknown') + '</h3>');
+    w.document.write('<h3>Video URL found: ' + (extractVideoUrl(currentTaskResp) ? 'YES' : 'NO') + '</h3>');
+    w.document.write('<hr><pre>' + JSON.stringify(currentTaskResp, null, 2) + '</pre>');
+    w.document.write('</body></html>');
+    w.document.close();
+}
+
+function addVid(url, prompt) {
+    const c = document.getElementById('vidRes');
+    const d = document.createElement('div');
+    d.className = 'm-item';
+    // Use video element with multiple source fallbacks
+    d.innerHTML = '<video controls playsinline preload="metadata" style="background:#000"><source src="' + url + '" type="video/mp4"></video><div class="m-acts"><button class="btn btn-s" onclick="cp(\'' + url.replace(/'/g, '\\\'') + '\')">Copy URL</button><a href="' + url + '" download target="_blank" class="btn btn-p">Download</a></div>';
+    c.insertBefore(d, c.firstChild);
+}
+
+// ==================== TASK STORAGE ====================
+function saveTask(taskId, prompt) {
+    try {
+        const tasks = JSON.parse(localStorage.getItem('agnes_tasks') || '{}');
+        tasks[taskId] = { prompt, time: Date.now() };
+        localStorage.setItem('agnes_tasks', JSON.stringify(tasks));
+    } catch(e) {}
+}
+
+function removeTask(taskId) {
+    try {
+        const tasks = JSON.parse(localStorage.getItem('agnes_tasks') || '{}');
+        delete tasks[taskId];
+        localStorage.setItem('agnes_tasks', JSON.stringify(tasks));
+    } catch(e) {}
+}
+
+function loadPendingTasks() {
+    try {
+        const tasks = JSON.parse(localStorage.getItem('agnes_tasks') || '{}');
+        const now = Date.now();
+        let msg = '';
+        for (const [id, info] of Object.entries(tasks)) {
+            const age = Math.round((now - info.time) / 60000);
+            msg += 'Task: ' + id + ' (' + age + 'min ago)\n';
+        }
+        if (msg) {
+            toast('Pending tasks loaded. Check in debug panel.', 'wn');
+            logDbg('Pending tasks', '-', msg);
+        }
+    } catch(e) {}
+}
+
+// ==================== UTILS ====================
+function toggleDbg() { dbgOn = !dbgOn; document.getElementById('dbgPanel').classList.toggle('on', dbgOn); }
+function logDbg(label, status, data) {
+    const p = document.getElementById('dbgPanel');
+    const l = document.createElement('div');
+    l.className = 'dbg-l';
+    l.textContent = '[' + new Date().toLocaleTimeString() + '] ' + label + ' ' + status + ' ' + (typeof data === 'object' ? JSON.stringify(data) : data);
+    p.appendChild(l);
+    p.scrollTop = p.scrollHeight;
+}
+
+function clearCur() {
+    if (curTab==='chat') document.getElementById('chatMsgs').innerHTML = '<div class="msg a"><div class="msg-av a">🤖</div><div class="msg-c">Hello! I am Agnes AI.</div></div>';
+    else if (curTab==='image') { document.getElementById('imgRes').innerHTML=''; document.getElementById('imgPrompt').value=''; }
+    else if (curTab==='video') { document.getElementById('vidRes').innerHTML=''; document.getElementById('vidPrompt').value=''; clearInterval(vidPoll); clearInterval(vidElapsed); document.getElementById('vidSB').classList.remove('on'); document.getElementById('taskIdBox').classList.remove('on'); }
+    toast('Cleared!','ok');
+}
+
+function clearAll() { 
+    if(confirm('Clear all data?')){
+        clearCur();
+        document.getElementById('imgRes').innerHTML='';
+        document.getElementById('vidRes').innerHTML='';
+        localStorage.removeItem('agnes_tasks');
+        toast('All cleared','ok');
+    }
+}
+
+function ld(on) { document.getElementById('ldOv').classList.toggle('on', on); }
+function toast(msg, type) {
+    const c = document.getElementById('toastC');
+    const t = document.createElement('div');
+    t.className = 'toast ' + type;
+    const ico = {ok:'✅',er:'❌',wn:'⚠️'};
+    t.innerHTML = '<span>' + (ico[type]||'ℹ️') + '</span><span>' + msg + '</span>';
+    c.appendChild(t);
+    setTimeout(() => { t.style.opacity='0'; t.style.transform='translateY(16px)'; setTimeout(()=>t.remove(),300); }, 4000);
+}
+async function cp(text) {
+    try { await navigator.clipboard.writeText(text); } catch(e) { const i=document.createElement('input');i.value=text;document.body.appendChild(i);i.select();document.execCommand('copy');document.body.removeChild(i); }
+    toast('Copied!','ok');
+}
+function esc(t) { const d=document.createElement('div');d.textContent=t;return d.innerHTML; }
+let lastTE=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTE<=300)e.preventDefault();lastTE=n;},false);
+</script>
+</body>
+</html>
