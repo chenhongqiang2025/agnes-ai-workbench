@@ -1,3 +1,3 @@
 # Agnes AI Workbench
-# Author: chenhongqiang2026
+# Author: Richard Chen
 MIT License
